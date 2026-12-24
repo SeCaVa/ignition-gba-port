@@ -1,0 +1,12 @@
+# ROM, partidas y datos del juego original: nunca se suben
+*.gba
+*.sav
+*.ss[0-9]
+*.bin
+*.cue
+*.iso
+*.zip
+
+# Python
+__pycache__/
+*.pyc
