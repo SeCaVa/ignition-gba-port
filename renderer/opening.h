@@ -93,32 +93,28 @@ static ROM_FN void opening(void) {
         state[1]=i+1;
         deadline+=1115267;
     }
-    // Keep the last frame visible until the menu is ready to fade in.
+    // The film ends in white. Hold it, then go to black, where the menu
+    // fades in over its race once both are ready.
     for (int i=0;i<12;i++) {
         menu_refresh();
         if (~REG16(0x04000130)&11) return;
     }
-    page_image(0,video);
     menu_refresh();
-    transfer(menu_palette,(void *)0x05000000,512);
-    REG16(0x04000026)=256;
-    REG16(0x04000000)=0x404;
-    for (int i=0;i<48;i++) {
+    REG16(0x05000000)=32767;
+    REG16(0x04000000)=4;
+    for (int i=23;i>=0;i--) {
         menu_refresh();
         if (~REG16(0x04000130)&11) return;
-        REG16(0x04000054)=15-i/3;
+        REG16(0x05000000)=(i*31/24)*1057;
     }
-    state[0]=4;
 }
 
 static ROM_FN void boot_sequences(void) {
     opening();
     silence();
-    // Keep the finished menu on screen. Forced blank would flash white.
-    if (REG16(0x020000e0)!=4) {
-        REG16(0x04000000)=4;
-        REG16(0x05000000)=0;
-    }
+    // Plain black until the menu draws itself. Forced blank would flash white.
+    REG16(0x04000000)=4;
+    REG16(0x05000000)=0;
     REG16(0x04000050)=REG16(0x04000054)=0;
     REG16(0x020000e0)=0;
 }

@@ -56,7 +56,8 @@ static ROM_FN void prepare_sprite(void) {
             if (wheels) unpack_block(wheel_views,index-4096,sprite_pixels);
             else if (pitch) unpack_block(flip_views,index-11*CAR_ANGLES,sprite_pixels);
             else unpack_block(cars,index,sprite_pixels);
-            unpack_block(shadows,shadow,sprite_pixels+1024);
+            if (menu_demo_on) unpack_block(shadows,shadow,sprite_pixels+1024);
+            else __builtin_memset(sprite_pixels+1024,0x66,512);
             cached_view[slot]=index+1;
         }
         sprite_index=index;

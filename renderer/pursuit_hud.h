@@ -92,7 +92,7 @@ static ROM_FN void result_strip(int obj,int x,int y,int pieces,int tile) {
 static ROM_FN void chase_table(volatile uint8_t *vram) {
     int rows=reveal_rows(chase.alive<=1 || finish_locked ? DRIVERS:DRIVERS-chase.alive,1);
     if (!showing_results) {
-        for (int n=0;n<=52;n++) REG16(oam_base+8*n)=512;
+        for (int n=0;n<=61;n++) REG16(oam_base+8*n)=512;
         transfer(menu_palette,(void *)0x05000200,512);
         transfer(chart_data,vram,8*512);
         result_strip(0,72,3,3,0);
@@ -159,7 +159,7 @@ static ROM_FN void draw_cup_table(volatile uint8_t *vram) {
     if (!showing_results) {
         const uint8_t *cup=chart_data+38*512;
         int next=result_page==2 && season.round<rounds(season.league);
-        for (int n=0;n<=52;n++) REG16(oam_base+8*n)=512;
+        for (int n=0;n<=61;n++) REG16(oam_base+8*n)=512;
         transfer(menu_palette,(void *)0x05000200,512);
         transfer(result_page ? cup+(result_page-1)*1536 : chart_data,vram,1536);
         int hint=result_page==1 && cup_retry() ? 19 : next ? 11:6;
@@ -232,7 +232,7 @@ static ROM_FN void ending_motion(void) {
 static ROM_FN void draw_cup_end(volatile uint8_t *vram) {
     if (showing_results) { ending_motion(); return; }
     const uint8_t *extra=chart_data+32768;
-    for (int n=0;n<=52;n++) REG16(oam_base+8*n)=512;
+    for (int n=0;n<=61;n++) REG16(oam_base+8*n)=512;
     if (cup_retry()) {
         transfer(menu_palette,(void *)0x05000200,512);
         cup_banner(vram,0,8,restarts_left ? grid_rank-4 : 3);
@@ -279,7 +279,7 @@ static ROM_FN void draw_cup_end(volatile uint8_t *vram) {
 // ghost_commit replacing the SRAM record with the new personal best.
 static ROM_FN void draw_lap_chart(volatile uint8_t *vram) {
     if (showing_results) return;
-    for (int n=0;n<=52;n++) REG16(oam_base+8*n)=512;
+    for (int n=0;n<=61;n++) REG16(oam_base+8*n)=512;
     transfer(menu_palette,(void *)0x05000200,512);
     const uint8_t *solo=chart_data+36096;
     transfer(solo+(duel ? 7:6)*2048,vram,2048);

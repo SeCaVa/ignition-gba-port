@@ -15,6 +15,7 @@ struct car_view {
 };
 _Static_assert(sizeof(struct car_view)==16,"Race sprite index");
 static unsigned short matrix_x[5],matrix_y[5];
+static struct { short x,y; } shade_at[5];
 static int wide_driver=-1;
 static uint8_t draw_slot[5];
 static uint8_t wide_pixels[2048] __attribute__((aligned(4)));
@@ -35,12 +36,49 @@ static ROM_FN int masked_out(int i) {
 static inline int squashed(int i) {
     return folded(i+1);
 }
+// PC squash_mesh (contact.c): 1.2 wide, 1.6 long and a fifth of the height.
+// Seen from above the car grows along its heading. Q8 inverse scales.
+static ROM_FN void crushed_scale(int heading,int *sx,int *sy) {
+    int s=sin_turn(heading+256)>>12;   // Angle 0 points right.
+    int side=s*s>>8;
+    *sx=*sx*(213-(53*side>>8))>>8;
+    *sy=*sy*(192+(92*side>>8))>>8;
+}
+
+// PC shadow (world.c): the collision box on the road, pushed away along both
+// world axes by the height of the body. One solid 32x32 texture serves the
+// six cars. OBJ 56..61 come last, below every car and first to be dropped.
+enum { SHADE_OBJ=56, SHADE_MATRIX=8 };
+static ROM_FN void car_shade(int i,int model,int x,int y,int heading,int scale,int loft) {
+    volatile uint16_t *oam=(volatile uint16_t *)oam_base;
+    const short *m=vehicle_shade[model];
+    int c=sin_turn(heading+256)>>6,s=sin_turn(heading)>>6;
+    int size=14746/scale;           // Q8 pixels per model unit.
+    int up=(5*size>>8)+loft;        // PC phys.c rests the body 5 units up.
+    int along=(m[0]*scale)>>8,across=(m[1]*scale)>>8;
+    x+=(up*(rotation_x+rotation_z))>>14;
+    x+=((m[2]*c-m[3]*s)>>14)*size>>8;
+    y+=((up*(rotation_x-rotation_z))>>14)*220>>8;
+    y+=(((m[2]*s+m[3]*c)>>14)*220+m[4]*130>>8)*size>>8;
+    volatile uint16_t *o=oam+4*(SHADE_OBJ+i),*a=oam+16*(SHADE_MATRIX+i);
+    if (x<-32 || x>=272 || y<-32 || y>=192) { o[0]=512; return; }
+    int flip=mirror ? -1:1;
+    a[3]=flip*((c*along)>>14);
+    a[7]=((s*along)>>14)*298>>8;
+    a[11]=-flip*((s*across)>>14);
+    a[15]=((c*across)>>14)*298>>8;
+    o[0]=((y-32)&255)|0x0700;
+    o[1]=(((mirror ? 240-x : x)-32)&511)|((SHADE_MATRIX+i)<<9)|(2<<14);
+    o[2]=(512+SHADOW_TILE)|(14<<12);
+}
 
 static ROM_FN void prepare_opponent(int i) {
     struct opponent *o=cars_on_track+i;
+    shade_at[i].x=o->screen_x;
+    shade_at[i].y=o->screen_y+o->lift;
     const struct car_view *view=&rival_frames[duel ? grid_model(i+1) : (ghost_key>>8)&15][o->frame];
     int sx=(o->scale*view->kx+128)>>8,sy=(o->scale*view->ky+128)>>8;
-    if (duel && squashed(i)) sy*=2;
+    if (duel && squashed(i)) crushed_scale(o->angle-yaw,&sx,&sy);
     else if (duel) {
         lean_opponent(i,o);
         const struct chassis *b=rival_chassis+i;
@@ -120,7 +158,9 @@ static ROM_FN void field_panel(volatile uint8_t *vram,int init) {
     if (init) {
         transfer(clock4,vram,1024);
         transfer(clock_banks[circuit],(void *)0x05000240,96);
-        transfer(position_banks[circuit],(void *)0x05000340,32);
+        // No 8 bpp art uses bank 1. The map shares the two inks of bank 4.
+        transfer(position_banks[circuit],(void *)0x05000220,32);
+        oam[4*10+2]=(512+MAP_TILE)|(4<<12);
         // The player marker and the lap label share bank 4, entry 3.
         // The original yellow index varies between courses and some
         // old indices now belong to the five vehicle palettes.
@@ -158,7 +198,7 @@ static ROM_FN void field_panel(volatile uint8_t *vram,int init) {
         // runs out of OBJ cycles and the last entries are the ones dropped.
         oam[4*16]=124;
         oam[4*16+1]=4|(2<<14);
-        oam[4*16+2]=(512+208)|(10<<12);
+        oam[4*16+2]=(512+208)|(1<<12);
     }
     if (lap_rows && c && c<3) timer4(vram+768+256*c,now);
 }
@@ -180,7 +220,9 @@ static ROM_FN void field_objects(volatile uint8_t *vram,int init) {
             int z=((o->z-course->center_z)*course->scale)>>20;
             map_dot(marker_id,212+x,13+z,210);
         }
-        if (!o->scale || (covered_cars&(1u<<i) && masked_out(i))) { oam[4*n]=512; last[i]=NULL; continue; }
+        if (!o->scale || (covered_cars&(1u<<i) && masked_out(i))) { oam[4*n]=oam[4*(SHADE_OBJ+1+i)]=512; last[i]=NULL; continue; }
+        if (!duel || menu_demo_on || (cheats&WHEELS) || covered_cars&(1u<<i)) oam[4*(SHADE_OBJ+1+i)]=512;
+        else car_shade(i+1,grid_model(i+1),shade_at[i].x,shade_at[i].y,o->angle-yaw,o->scale,2*o->lift);
         int tile=48+16*i,sx=matrix_x[i],sy=matrix_y[i];
         int wide=i==wide_driver && !window_used;
         if (wide) {

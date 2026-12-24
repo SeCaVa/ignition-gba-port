@@ -13,7 +13,7 @@ from route import centre, route
 from hud_assets import hud_assets, car_shadows
 from signs import sign_assets, read_hints
 from seams import backing
-from vehicles import car_views, cover_radii
+from vehicles import car_views, car_zoom, cover_radii, ground_shade
 from visibility import bounds as clip_bounds, grid
 from walls import wall_grid
 from opponent import opponents, racing_line
@@ -292,7 +292,10 @@ def prepare():
         (WORK/(name+".bin")).write_bytes(payload)
         assembly.extend([".balign 4",".global "+name,name+': .incbin "'+name+'.bin"'])
     garage = vehicles()
-    radii = list(cover_radii(garage["cars"],CAR_ANGLES))
+    parts = sorted(meshes(ROOT/"CARS/Cars"))
+    zooms = [car_zoom([p for p in parts if p[0]//10==i]) for i in range(11)]
+    shades = [ground_shade([p for p in parts if p[0]//10==i]) for i in range(11)]
+    radii = list(cover_radii(garage["cars"],CAR_ANGLES,zooms))
     for name,payload in {**garage,**instruments(),
                          **sign_assets(ROOT, check.executable_reader(), tiled)}.items():
         emit(name,payload)
@@ -348,6 +351,8 @@ def prepare():
         f"#define CARIB_STAGE {LEVELS.index('Carib')}\n"+
         f"#define BACKING_DEPTH {BACKING_DEPTH}\n"+
         "static const unsigned char vehicle_radius[] = {"+",".join(map(str,radii))+"};\n"+
+        "static const unsigned short vehicle_zoom[] = {"+",".join(map(str,zooms))+"};\n"+
+        "static const short vehicle_shade[][5] = {"+",".join("{"+",".join(map(str,s))+"}" for s in shades)+"};\n"+
         "static const unsigned char ink_table[][3] = {"+",".join(inks)+"};\n")
     reciprocals = [0]+[round(2**20/i) for i in range(1,1025)]
     # Interpolate between the Q20 reciprocals once for each focal length.

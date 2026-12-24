@@ -305,7 +305,7 @@ static
 void vehicle_sprites(int x, int y) {
     volatile uint16_t *oam = (volatile uint16_t *)oam_base;
     unsigned base = distance*256/760, scale=base;
-    int rise=lift,shade_x=3,shade_y=3;
+    int rise=lift,shade_x=3,shade_y=3,loft=0;
 #ifdef CD_AUDIO
     // Project the vertical displacement at the player's actual depth.
     // Keep the shadow anchored to the road and preserve the camera framing.
@@ -325,16 +325,27 @@ void vehicle_sprites(int x, int y) {
             // both world axes by the height of the car.
             int up=-dy*306/ground;
             if (up>40) up=40;
+            loft=up;
             shade_x+=(up*(rotation_x+rotation_z)*(mirror ? -1:1))>>14;
             shade_y+=(up*(rotation_x-rotation_z)>>14)*pitch_c>>8;
         }
     }
 #endif
+#ifdef CD_AUDIO
+    if (!menu_demo_on) car_shade(0,selected,x,y,direction()-yaw,base/2,loft);
+#endif
+    scale=scale*vehicle_zoom[selected]>>8;
+    base=base*vehicle_zoom[selected]>>8;
     oam[3] = oam[15] = scale;
     if (mirror) { oam[3] = -scale; x = 240-x; }
 #ifdef CD_AUDIO
     oam[11]=0;
-    if (folded(0)) oam[15]=scale*2;
+    if (folded(0)) {
+        int sx=scale,sy=scale;
+        crushed_scale(direction()-yaw,&sx,&sy);
+        oam[3]=mirror ? -sx:sx;
+        oam[15]=sy;
+    }
     else if (!flip_pose(0)) {
         int k=chassis[0].stretch;
         int sy=scale-((int)scale*k>>8);
@@ -351,7 +362,9 @@ void vehicle_sprites(int x, int y) {
     oam[4*7+1] = ((x-32+shade_x)&511) | (1<<9) | (2<<14);
     oam[4*7+2] = (512+SHADOW_TILE) | (14<<12);
 #ifdef CD_AUDIO
-    if ((cheats&WHEELS) && !menu_demo_on) oam[4*7]=512;
+    // The menu demo draws its objects by software, without rotation.
+    if (!menu_demo_on) oam[4*7]=512;
+    if ((cheats&WHEELS) && !menu_demo_on) oam[4*SHADE_OBJ]=512;
 #endif
 }
 
@@ -404,7 +417,7 @@ static ROM_FN void load_hud(int initial) {
         // The visible part of the dial starts at y=118. Only the first
         // 40 lines contain art. Clear the next tile row for y=158..159.
         REG16(0x04000050) = 1<<10;
-        REG16(0x04000052) = 5 | (11<<8);
+        REG16(0x04000052) = 6 | (10<<8);
         sprite(0,3,3,0,3,0);
         sprite(1,220,146,1,0,224);
         // La palanca del PC ocupa las teselas 228-237. La luz empieza en 238.
@@ -559,7 +572,7 @@ static ROM_FN void overlay(void) {
         chart_window=0;
         if (TV_ACTIVE) {
             loaded=NULL;
-            for (int n=0;n<=52;n++) REG16(oam_base+8*n)=512;
+            for (int n=0;n<=61;n++) REG16(oam_base+8*n)=512;
             field_objects(vram,1);
             showing_results=0;
             return;
@@ -582,7 +595,7 @@ static ROM_FN void overlay(void) {
         showing_results = 1;
         sprite(0,56,48,0,3,0);
         sprite(1,120,48,0,3,128);
-        for (int n=2;n<=52;n++) REG16(oam_base+8*n)=512;
+        for (int n=2;n<=61;n++) REG16(oam_base+8*n)=512;
 #endif
         return;
     }
@@ -594,7 +607,7 @@ static ROM_FN void overlay(void) {
         if (loaded_mode!=duel) {
             loaded=NULL;
             loaded_mode=duel;
-            for (int n=12;n<=51;n++) REG16(oam_base+8*n)=512;
+            for (int n=12;n<=61;n++) REG16(oam_base+8*n)=512;
         }
         if (!loaded) last_needle = last_gear = last_light = -1;
         load_hud(!loaded);
@@ -706,7 +719,7 @@ static ROM_FN void overlay(void) {
     vehicle_sprites(screen_x*3/2,screen_y*3/2);
 #ifdef CD_AUDIO
     if ((wrecked(0) && !tumble_frame(0)) || (PURSUIT && FINISHED && grid_rank>1))
-        REG16(oam_base+4*8)=REG16(oam_base+7*8)=512;
+        REG16(oam_base+4*8)=REG16(oam_base+7*8)=REG16(oam_base+SHADE_OBJ*8)=512;
 #endif
     foreground_window(vram);
     road_sign(vram);

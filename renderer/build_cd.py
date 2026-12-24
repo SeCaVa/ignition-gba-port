@@ -893,12 +893,13 @@ def pack(work):
         (work/"garage_slide.bin").stat().st_size!=136*44+184*60+11*4096 or
         (work/"pc_thumbs.bin").stat().st_size!=1728+11*48*768):
         raise ValueError("Garage cache outdated. Run build_cd.py without --reuse.")
-    from vehicles import car_views
+    from vehicles import car_views, car_zoom
     from route import order
     parts=sorted(meshes(ROOT/"CARS/Cars"))
     flips=b"".join(car_views([p for p in parts if p[0]//10==i],ROOT,LEVELS,24,flip=True,tumble=True)
                    for i in range(11))
-    graphics=compact_cars(work,(work/"cars.bin").read_bytes(),flips)
+    graphics=compact_cars(work,(work/"cars.bin").read_bytes(),
+                          [car_zoom([p for p in parts if p[0]//10==i]) for i in range(11)],flips)
     graphics["flip_views"]=compressed(flips[i:i+4096] for i in range(0,len(flips),4096))
     # race_weather places the bolt relative to the PLC origin, not the
     # centre of its triangles. The rain zone spans 46..119 incl. in Canada.

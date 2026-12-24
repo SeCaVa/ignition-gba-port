@@ -9,7 +9,7 @@ SECTIONS {
   .boot : { KEEP(*(.boot)) } > rom
   .tracks : { KEEP(*(.tracks)) } > rom
   .romcode : { *(.romcode*) *(.text.length .text.tangent*) *(.rodata.str*) *(.rodata.names.* .rodata.ink_table .rodata.dims.*)
-    *(.rodata.inverse.* .rodata.place_points .rodata.gearing .rodata.grip_by_class .rodata.gain.* .rodata.radius.* .rodata.vehicle_radius)
+    *(.rodata.inverse.* .rodata.place_points .rodata.gearing .rodata.grip_by_class .rodata.gain.* .rodata.radius.* .rodata.vehicle_radius .rodata.vehicle_zoom .rodata.vehicle_shade)
     *(.rodata.small_inv)
     . = ALIGN(4); } > rom
   .ARM.exidx : { *(.ARM.exidx*) } > rom

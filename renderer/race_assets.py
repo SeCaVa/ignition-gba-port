@@ -20,7 +20,7 @@ def podium_art(root):
     return art
 
 
-def compact_cars(work,atlas,flips=None):
+def compact_cars(work,atlas,zooms,flips=None):
     # The road and all car views share the same RGB555 car colours.
     pal=np.fromfile(work/"stage0_palette.bin",dtype="<u2").astype(np.int32)
     rgb=((pal[:,None]>>np.array([0,5,10]))&31).astype(float)
@@ -30,7 +30,7 @@ def compact_cars(work,atlas,flips=None):
         frames=np.concatenate([frames,extra],axis=1)
     frames=frames.transpose(0,1,2,4,3,5).reshape(11,-1,32,2,32,2)
     tiles,meta,colors=bytearray(),bytearray(),bytearray()
-    for model in frames:
+    for model,zoom in zip(frames,zooms):
         # Match the player's silhouette at half resolution, retaining
         # chrome and glass by averaging in approximately linear light.
         count=(model!=0).sum(axis=(2,4))
@@ -64,7 +64,7 @@ def compact_cars(work,atlas,flips=None):
                 a,b=int(small.min()),int(small.max())
                 shift=(a+b+1)//2-16 if a<4 or b>=28 else 0
                 floor=8*max(16-a+shift,b+1-shift-16)
-                return shift,floor,round(512*(b+1-a)/(int(np.ptp(large))+1))
+                return shift,floor,round(2*zoom*(b+1-a)/(int(np.ptp(large))+1))
             dx,mx,kx=axis(x,sx)
             dy,my,ky=axis(y,sy)
             if dx or dy: frame=np.roll(frame,(-dy,-dx),axis=(0,1))

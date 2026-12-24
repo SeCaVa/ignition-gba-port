@@ -8,16 +8,48 @@ _BLOCKS = tuple(256*(y+dy)+2*(x+dx)
                 for dy in range(8) for dx in range(8))
 
 
-def cover_radii(atlas, angles):
+# Pixels per model unit at the player's depth, and the camera pitch along
+# the ray through that point: 53 degrees plus the 6 it sits below centre.
+CAR_SCALE = .45
+PITCH_SIN,PITCH_COS = .86,.51
+
+
+def _drawn_scale(vertices):
+    # A long vehicle must fit in the 64x64 OBJ when it turns.
+    return min(CAR_SCALE,30.5/max(hypot(x,z) for x,_,z in vertices))
+
+
+def car_zoom(parts):
+    """Q8 affine step that restores the size of the bus and the truck."""
+    origin = parts[0][1]
+    vertices = [tuple(a+b-d for a,b,d in zip(v,position,origin))
+                for _,position,mesh,_ in parts for v in mesh]
+    return round(256*_drawn_scale(vertices)/CAR_SCALE)
+
+
+def ground_shade(parts):
+    """Collision box on the ground, as PC world.c draws the shadow: OBJ
+    matrix steps along the car and across, box centre and body height."""
+    origin = parts[0][1]
+    x,_,z = zip(*parts[0][2])
+    # PC starts the body 30 units above the road and rests it 5 higher.
+    floor = max(35,*(v[1]+p[1]-origin[1] for _,p,mesh,_ in parts for v in mesh))
+    step = 32*256*256/(CAR_SCALE*128)
+    return (round(step/(1.1*(max(x)-min(x)))),round(step/(1.32*(max(z)-min(z)))),
+            round((max(x)+min(x))*.55),round((max(z)+min(z))*.66),round(floor))
+
+
+def cover_radii(atlas, angles, zooms):
     """Conservative LCD radii over all orientations at maximum zoom."""
     extent = [max(32-x,x-31,32-y,y-31)
               for y,x in ((p//256,(p%128)//2) for p in _BLOCKS)]
     stride = 4096*angles
-    for start in range(0,len(atlas),stride):
+    for start,zoom in zip(range(0,len(atlas),stride),zooms):
         radius = max(extent[i%4096] for i,c in enumerate(atlas[start:start+stride]) if c)
         # Allow 1.2x for affine rounding at 760/640, a half-resolution
         # shadow texel at the silhouette, and the 3 px shadow offset.
-        yield ((radius+1)*6+4)//5+3
+        # The 64x64 foreground mask covers 48 LCD pixels on each side.
+        yield min(47,ceil((radius+1)*1.2*256/zoom)+3)
 
 
 @lru_cache(maxsize=1)
@@ -111,8 +143,7 @@ def car_views(parts, root, levels, angles=64, *, flip=False, wheels=False, tumbl
     for _,position,vertices,faces in parts:
         local = [tuple(a+b-d for a,b,d in zip(vertex,position,origin)) for vertex in vertices]
         model.append((local,faces))
-    radius = max(hypot(x,z) for vertices,_ in model for x,_,z in vertices)
-    scale = 2*min(.48,30/radius)
+    scale = 2*_drawn_scale([v for vertices,_ in model for v in vertices])
     if wheels:
         model=model[1:5]
     atlas = bytearray()
@@ -137,7 +168,8 @@ def car_views(parts, root, levels, angles=64, *, flip=False, wheels=False, tumbl
                 if falling: y,z=cr*y-sr*z,sr*y+cr*z
                 if flip: x,y = cp*x-sp*y,sp*x+cp*y
                 rx,rz = c*x-s*z,s*x+c*z
-                points.append((64+rx*scale,64+(.8*rz+.6*y)*scale,.8*y-.6*rz))
+                points.append((64+rx*scale,64+(PITCH_SIN*rz+PITCH_COS*y)*scale,
+                               PITCH_SIN*y-PITCH_COS*rz))
             for face in faces:
                 _triangle(points,face,pixels,depth,texture,black)
         atlas.extend(_resolve(pixels,mix))
